@@ -64,9 +64,14 @@ class VoyageAIEmbeddingConfig(EmbeddingConfig):
         """Creates a Voyage AI by MongoDB python client to embed elements."""
         from voyageai import Client
 
-        return Client(
+        from unstructured.__version__ import __version__
+
+        client = Client(
             api_key=self.api_key.get_secret_value(),
         )
+        # Identify this library in the X-Voyage-Wrapper header of every request.
+        client.append_client_metadata("unstructured", __version__)
+        return client
 
     def get_token_limit(self) -> int:
         """Get the token limit for the current model."""

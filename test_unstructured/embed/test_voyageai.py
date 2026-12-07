@@ -312,3 +312,32 @@ def test_embed_documents_empty_list(mocker):
     )
     elements = encoder.embed_documents(elements=[])
     assert elements == []
+
+
+def test_requests_send_wrapper_and_model_headers(mocker):
+    """The real client sends X-Voyage-Wrapper and X-Voyage-Model on the wire."""
+    import json
+
+    import requests
+
+    from unstructured.__version__ import __version__
+
+    response = requests.Response()
+    response.status_code = 200
+    response.headers["Content-Type"] = "application/json"
+    response._content = json.dumps(
+        {"object": "list", "data": [{"embedding": [0.1, 0.2], "index": 0}], "model": "voyage-4"}
+        | {"usage": {"total_tokens": 1}}
+    ).encode()
+    session_request = mocker.patch("requests.Session.request", return_value=response)
+
+    encoder = VoyageAIEmbeddingEncoder(
+        config=VoyageAIEmbeddingConfig(api_key="api_key", model_name="voyage-4")
+    )
+    assert encoder.embed_query("hello") == [0.1, 0.2]
+
+    headers = session_request.call_args.kwargs["headers"]
+    assert headers["X-Voyage-Wrapper"] == f"unstructured/{__version__}"
+    assert headers["X-Voyage-Model"] == "voyage-4"
+    assert headers["User-Agent"].startswith("voyageai-python/")
+    assert json.loads(session_request.call_args.kwargs["data"])["model"] == "voyage-4"
